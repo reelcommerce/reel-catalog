@@ -18,7 +18,7 @@ resolved at first boot by the station's docker stack:
 | `reel-docker`  | `cinema` | reel-docker CI          | cinema-rpi station     |
 | `reel-builder` | `builder`| reel-builder CI         | builder-rpi station    |
 | `reel-edge`    | `cinema` / `ads` / `pos` | reel-edge CI (amd64) | site VM web pack (`edge` leftover) |
-| `reel-node`    | `node`   | reel-node CI (arm64) + Reel Node OS bake | chain board (Besu via `BESU_IMAGE`) |
+| `reel-node`    | `node`   | reel-chain CI (`BESU_IMAGE`) + reel-docker CI (`POSTGRES_IMAGE`, `PREFECT_*_IMAGE`), owners in `products/reel-node/keys/node.json` | Reel Node OS board (`reel-stack`) |
 | `reel-shell`   | `cinema` / `pos` / `commerce` / `display` | reel-shell CI | client installers (`image.<platform>.json`) |
 | `reel-app`     | `cinema` / `pos` / `commerce` / `display` | reel-web CI | IPFS application the shell loads (`content.json`) |
 

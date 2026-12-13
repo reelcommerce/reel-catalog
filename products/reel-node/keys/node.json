@@ -1,0 +1,10 @@
+{
+  "product": "reel-node",
+  "variant": "node",
+  "owners": {
+    "BESU_IMAGE": "reelcommerce/reel-chain",
+    "POSTGRES_IMAGE": "reelcommerce/reel-docker",
+    "PREFECT_SERVER_IMAGE": "reelcommerce/reel-docker",
+    "PREFECT_WORKER_IMAGE": "reelcommerce/reel-docker"
+  }
+}

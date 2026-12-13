@@ -1,0 +1,33 @@
+# Catalog engine tests. Release commits (products/**) do not trigger this.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - "products/*/keys/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: publish.py / promote.py
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Key owner files parse
+        run: |
+          set -euo pipefail
+          for f in products/*/keys/*.json; do
+            python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["owners"], sys.argv[1]' "$f"
+            echo "ok $f"
+          done
