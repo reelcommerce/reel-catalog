@@ -33,6 +33,11 @@ Usage (OS image — reel-os):
     --source-repo reelcommerce/reel-os --source-sha "$GIT_SHA" \\
     --workflow build-image --run-id "$RUN_ID"
 
+Multi-publisher variants: when products/<product>/keys/<variant>.json
+exists, each pin key has one owning source repo. --source-repo may only
+publish keys it owns; every other declared key is carried unchanged from the
+release the target channel currently points at.
+
 At least one of --arch / --asset / --content is required. Docker pins
 (--arch) are arm64 and/or amd64. OS images use --asset arm64 or amd64.
 Reel shells (reel-shell) use --asset with an installer platform: win-x64,
@@ -87,6 +92,90 @@ def validate_pins(path: Path, arch: str) -> list[str]:
         if not PIN_RE.match(ln):
             die(f"arch {arch}: invalid pin in {path}: {ln}")
     return lines
+
+
+def load_key_owners(root: Path, product: str, variant: str) -> dict[str, str] | None:
+    """products/<product>/keys/<variant>.json — pin key → owning source repo.
+
+    Present only for variants assembled from several publishers. Returns None
+    when the variant has a single publisher.
+    """
+    path = root / "products" / product / "keys" / f"{variant}.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        die(f"{path}: not valid JSON: {exc}")
+    owners = data.get("owners") if isinstance(data, dict) else None
+    if not isinstance(owners, dict) or not owners:
+        die(f"{path}: needs a non-empty 'owners' object")
+    out: dict[str, str] = {}
+    for key, repo in owners.items():
+        if not re.match(r"^[A-Z0-9_]+_IMAGE$", str(key)):
+            die(f"{path}: owner key must be *_IMAGE: {key!r}")
+        if not isinstance(repo, str) or "/" not in repo:
+            die(f"{path}: owner of {key} must be owner/repo: {repo!r}")
+        out[key] = repo.lower()
+    return out
+
+
+def pin_map(lines: list[str]) -> dict[str, str]:
+    pins: dict[str, str] = {}
+    for ln in lines:
+        ln = ln.strip()
+        if ln and not ln.startswith("#") and "=" in ln:
+            key, val = ln.split("=", 1)
+            pins[key] = val
+    return pins
+
+
+def current_release(chan_file: Path) -> str:
+    if not chan_file.is_file():
+        return ""
+    for ln in chan_file.read_text(encoding="utf-8").splitlines():
+        ln = ln.strip()
+        if ln and not ln.startswith("#"):
+            return ln
+    return ""
+
+
+def assemble_pins(
+    lines: list[str],
+    arch: str,
+    owners: dict[str, str],
+    source_repo: str,
+    baseline_dir: Path | None,
+    baseline_id: str,
+) -> tuple[list[str], list[str], list[str]]:
+    """Merge one publisher's pins over the channel's current release.
+
+    The publisher may only send keys it owns. Every other declared key is
+    carried from the baseline release unchanged, so publishers never drop or
+    overwrite each other's pins. Returns (lines, published, carried).
+    """
+    source = source_repo.lower()
+    incoming = pin_map(lines)
+    for key in incoming:
+        if key not in owners:
+            die(f"arch {arch}: {key} is not a declared key for this variant (keys file)")
+        if owners[key] != source:
+            die(f"arch {arch}: {key} is owned by {owners[key]}, not {source_repo}")
+
+    baseline: dict[str, str] = {}
+    if baseline_dir is not None:
+        env = baseline_dir / f"manifest.{arch}.env"
+        if env.is_file():
+            baseline = pin_map(env.read_text(encoding="utf-8").splitlines())
+    carried = {k: v for k, v in baseline.items() if k in owners and k not in incoming}
+
+    merged = {**carried, **incoming}
+    comments = [ln for ln in lines if ln.lstrip().startswith("#")]
+    out = comments + [f"# Assembled from {len(owners)} declared keys; baseline: {baseline_id or 'none'}"]
+    if carried:
+        out.append(f"# Carried from {baseline_id}: {', '.join(sorted(carried))}")
+    out += [f"{k}={merged[k]}" for k in sorted(merged)]
+    return out, sorted(incoming), sorted(carried)
 
 
 def validate_asset(path: Path, arch: str) -> dict:
@@ -249,12 +338,38 @@ def main() -> int:
     if rel_dir.exists():
         die(f"release already exists (immutable): {rel_dir}")
 
+    owners = load_key_owners(root, args.product, args.variant) if arch_env else None
+    baseline_id = ""
+    baseline_dir: Path | None = None
+    assembly: dict[str, dict[str, list[str]]] = {}
+    if owners is not None:
+        if not args.source_repo:
+            die("this variant has a keys file; --source-repo is required")
+        baseline_id = current_release(chan_file)
+        if baseline_id:
+            baseline_dir = root / "products" / args.product / "releases" / args.variant / baseline_id
+            if not baseline_dir.is_dir():
+                die(f"channel {args.channel} points at a missing release: {baseline_id}")
+
     architectures: dict[str, dict[str, str]] = {}
     payloads: dict[str, str] = {}
     for arch in sorted(all_arches):
         entry: dict[str, str] = {}
         if arch in arch_env:
             lines = validate_pins(arch_env[arch], arch)
+            if owners is not None:
+                lines, published, carried = assemble_pins(
+                    lines, arch, owners, args.source_repo, baseline_dir, baseline_id
+                )
+                assembly[arch] = {"published": published, "carried": carried}
+                missing = sorted(set(owners) - set(published) - set(carried))
+                if missing:
+                    print(
+                        f"::warning::{args.product}/{args.variant} {arch} release is missing "
+                        f"{', '.join(missing)} (not yet published by "
+                        f"{', '.join(sorted({owners[k] for k in missing}))})",
+                        file=sys.stderr,
+                    )
             env_name = f"manifest.{arch}.env"
             entry["env"] = env_name
             payloads[env_name] = "\n".join(lines).rstrip("\n") + "\n"
@@ -284,6 +399,8 @@ def main() -> int:
     }
     if architectures:
         release_json["architectures"] = architectures
+    if owners is not None:
+        release_json["assembly"] = {"baseline": baseline_id, "architectures": assembly}
     if content is not None:
         release_json["content"] = "content.json"
     detail = (

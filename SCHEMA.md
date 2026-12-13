@@ -69,6 +69,38 @@ Validation (enforced by `publish.py` and device `reel-release.sh`):
 - at least one `*_IMAGE=` entry
 - no secret-looking tokens
 
+## Key owners — `products/<product>/keys/<variant>.json`
+
+Optional. Declares a variant whose manifest is assembled from several
+publishers, and which source repo owns each pin key:
+
+```json
+{
+  "product": "reel-node",
+  "variant": "node",
+  "owners": {
+    "BESU_IMAGE": "reelcommerce/reel-chain",
+    "POSTGRES_IMAGE": "reelcommerce/reel-docker",
+    "PREFECT_SERVER_IMAGE": "reelcommerce/reel-docker",
+    "PREFECT_WORKER_IMAGE": "reelcommerce/reel-docker"
+  }
+}
+```
+
+When the file exists, `publish.py`:
+
+- requires `--source-repo`, and refuses any incoming key that is undeclared or
+  owned by another repo;
+- carries every other declared key unchanged from the release the target
+  channel points at (the baseline), so each publisher sends only its own keys;
+- warns when a declared key has never been published;
+- records `"assembly": {"baseline": "<id>", "architectures": {"<arch>":
+  {"published": [...], "carried": [...]}}}` in `release.json`.
+
+Two publishers racing on the same channel cannot drop each other's keys: the
+catalog push of the slower one is rejected (non-fast-forward), and it must
+republish on the new tip.
+
 ## OS-image manifest — `.../image.<arch>.json`
 
 Describes a flashable OS image (product `reel-os`, `variant = <site-id>`). The
