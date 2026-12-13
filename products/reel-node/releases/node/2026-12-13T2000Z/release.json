@@ -1,0 +1,33 @@
+{
+  "product": "reel-node",
+  "variant": "node",
+  "channel": "dev",
+  "release": "2026-12-13T2000Z",
+  "created_utc": "2026-12-13T20:00:39Z",
+  "source": {
+    "repo": "reelcommerce/reel-chain",
+    "sha": "db9915b92ec277b32f6c400f5e96f620c22c69a4",
+    "workflow": "CI Build",
+    "run_id": "49156074286"
+  },
+  "architectures": {
+    "arm64": {
+      "env": "manifest.arm64.env"
+    }
+  },
+  "assembly": {
+    "baseline": "2026-12-13T1959Z",
+    "architectures": {
+      "arm64": {
+        "published": [
+          "BESU_IMAGE"
+        ],
+        "carried": [
+          "POSTGRES_IMAGE",
+          "PREFECT_SERVER_IMAGE",
+          "PREFECT_WORKER_IMAGE"
+        ]
+      }
+    }
+  }
+}
