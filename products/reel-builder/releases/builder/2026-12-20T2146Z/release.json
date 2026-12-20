@@ -1,0 +1,18 @@
+{
+  "product": "reel-builder",
+  "variant": "builder",
+  "channel": "dev",
+  "release": "2026-12-20T2146Z",
+  "created_utc": "2026-12-20T21:46:00Z",
+  "source": {
+    "repo": "reelcommerce/reel-builder",
+    "sha": "8c4361f0d0f2ea728b174b4866f157775531226b",
+    "workflow": "CI Build",
+    "run_id": "50683875626"
+  },
+  "architectures": {
+    "arm64": {
+      "env": "manifest.arm64.env"
+    }
+  }
+}
