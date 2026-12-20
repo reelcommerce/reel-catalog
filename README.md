@@ -22,7 +22,7 @@ resolved at first boot by the station's docker stack:
 | `reel-shell`   | `cinema` / `pos` / `commerce` / `display` | reel-shell CI | client installers (`image.<platform>.json`) |
 | `reel-app`     | `cinema` / `pos` / `commerce` / `display` | reel-web CI | IPFS application the shell loads (`content.json`) |
 
-Infisical (later bind): `/products/reel-edge/fleet` and `/products/reel-edge/sites/{site_id}` — same product id as this catalog. Lab/canary sites keep one `site_id` and flip an env tag (`dev` → `staging` → `stable`) when promoted; real cinema sites stay on `stable` only.
+Infisical (later bind): `/products/reel-edge/realm` and `/products/reel-edge/sites/{site_id}` — same product id as this catalog. Leftover `fleet/` stays until realm enroll is proven. Lab/canary sites keep one `site_id` and flip an env tag (`dev` → `staging` → `stable`) when promoted; real cinema sites stay on `stable` only.
 
 ## Hierarchy
 
