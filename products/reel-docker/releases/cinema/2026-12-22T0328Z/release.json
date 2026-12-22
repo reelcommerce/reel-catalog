@@ -1,0 +1,18 @@
+{
+  "product": "reel-docker",
+  "variant": "cinema",
+  "channel": "nightly",
+  "release": "2026-12-22T0328Z",
+  "created_utc": "2026-12-22T03:28:19Z",
+  "source": {
+    "repo": "reelcommerce/reel-docker",
+    "sha": "309adfff917f327f3be35222a3d21b87e086f172",
+    "workflow": "CI Nightly Release",
+    "run_id": "50962286667"
+  },
+  "architectures": {
+    "arm64": {
+      "env": "manifest.arm64.env"
+    }
+  }
+}
